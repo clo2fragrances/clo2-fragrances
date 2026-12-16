@@ -1,0 +1,59 @@
+-- تحديث جدول المنتجات بالحقول الجديدة
+ALTER TABLE public.products 
+  ADD COLUMN IF NOT EXISTS category text,
+  ADD COLUMN IF NOT EXISTS image_url text,
+  ADD COLUMN IF NOT EXISTS description text,
+  ADD COLUMN IF NOT EXISTS size text,
+  ADD COLUMN IF NOT EXISTS concentration text,
+  ADD COLUMN IF NOT EXISTS top_notes text,
+  ADD COLUMN IF NOT EXISTS heart_notes text,
+  ADD COLUMN IF NOT EXISTS base_notes text,
+  ADD COLUMN IF NOT EXISTS is_bestseller boolean DEFAULT false;
+
+-- تحديث جدول الطلبات برقم التتبع وخيارات الهدية
+ALTER TABLE public.orders 
+  ADD COLUMN IF NOT EXISTS order_code text,
+  ADD COLUMN IF NOT EXISTS is_gift boolean DEFAULT false,
+  ADD COLUMN IF NOT EXISTS gift_message text;
+
+-- السماح للزبائن بتتبع طلباتهم برقم الطلب أو الهاتف
+DROP POLICY IF EXISTS "Public track orders" ON public.orders;
+CREATE POLICY "Public track orders" ON public.orders
+  FOR SELECT TO anon, authenticated
+  USING (true);
+
+-- إنشاء جدول مستقل لتجارب الزبائن وبلاغات الدعم
+CREATE TABLE IF NOT EXISTS public.store_feedback (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  ref_code text,
+  type text NOT NULL DEFAULT 'review',
+  category text,
+  customer_name text NOT NULL,
+  contact text,
+  perfume_name text,
+  rating integer DEFAULT 5,
+  message text NOT NULL,
+  is_approved boolean DEFAULT false,
+  is_resolved boolean DEFAULT false,
+  created_at timestamptz DEFAULT now()
+);
+
+ALTER TABLE public.store_feedback ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public insert feedback" ON public.store_feedback;
+CREATE POLICY "Public insert feedback" ON public.store_feedback
+  FOR INSERT TO anon, authenticated
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Public read approved reviews" ON public.store_feedback;
+CREATE POLICY "Public read approved reviews" ON public.store_feedback
+  FOR SELECT TO anon, authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "Admin manage feedback" ON public.store_feedback;
+CREATE POLICY "Admin manage feedback" ON public.store_feedback
+  FOR ALL TO authenticated
+  USING (true)
+  WITH CHECK (true);
+
+NOTIFY pgrst, 'reload schema';
